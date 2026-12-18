@@ -415,10 +415,10 @@ module DamageCalc
 
     # draw 
     if DamageCalc.show_crit
-      bitmap.fill_rect(bar_x+crit_low_px, bar_y, cur_px-crit_low_px, bar_height, Color.new(211, 211, 211, 175)) # mimimum damage crit
+      bitmap.fill_rect(bar_x+crit_low_px, bar_y, cur_px-crit_low_px, bar_height, Color.new(150, 151, 155, 105)) # mimimum damage crit
       bitmap.fill_rect(bar_x+crit_high_px, bar_y, crit_low_px-crit_high_px, bar_height, Color.new(255, 0, 0, 120)) # max range crit
     else
-      bitmap.fill_rect(bar_x+low_px, bar_y, cur_px-low_px, bar_height, Color.new(211, 211, 211, 175)) # minimum damage no crit
+      bitmap.fill_rect(bar_x+low_px, bar_y, cur_px-low_px, bar_height, Color.new(150, 151, 155, 105)) # minimum damage no crit
       bitmap.fill_rect(bar_x+high_px, bar_y, low_px-high_px, bar_height, Color.new(255, 210, 40, 200)) # max range no crit
     end
   end
