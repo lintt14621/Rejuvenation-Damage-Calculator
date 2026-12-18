@@ -1,4 +1,7 @@
-## Pokemon Rejuvenation Damage Calculator Mod
+## Pokemon Rejuvenation Damage Calculator Mod [WIP]
+<img width="513" height="386" alt="Screenshot_20261217_214647" src="https://github.com/user-attachments/assets/e212e500-df92-4386-9cbb-0ee3a6fefe9e" />
+
+<img width="513" height="386" alt="Screenshot_20261217_214655" src="https://github.com/user-attachments/assets/8da20e8b-7b3c-485f-a6dd-0217aa998c9a" />
 
 ### Controls
 E -> Toggle Crit
