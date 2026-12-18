@@ -3,6 +3,12 @@
 
 <img width="513" height="386" alt="Screenshot_20261217_214655" src="https://github.com/user-attachments/assets/8da20e8b-7b3c-485f-a6dd-0217aa998c9a" />
 
+### description
+Built in damage calculator mod.
+
+### to use
+place Mods folder in patches
+
 ### Controls
 E -> Toggle Crit
 
@@ -22,9 +28,10 @@ Sync Incoming (for double battles only) -> By default, the first incoming enemy 
 Hide Incoming -> Hides the first incoming attack so an incoming preview is only shown after the user cycles through by pressing R.
 
 ### TODO
-1. fix multihit moves
+1. fix multihit moves 
 2. fix variable base power moves (magnitude, etc)
 3. if a move will fail, calc should display nothing (fake out, etc)
 4. hovering protect, etc should set incoming damage to 0
 5. toggling megas should change stats of pokemon and update calculations
 6. bug where fainted pokemon don't get an empty hp bar 
+7. some labels are too big (single)
