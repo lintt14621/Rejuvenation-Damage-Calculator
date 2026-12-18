@@ -3,11 +3,11 @@
 
 <img width="513" height="386" alt="Screenshot_20261217_214655" src="https://github.com/user-attachments/assets/8da20e8b-7b3c-485f-a6dd-0217aa998c9a" />
 
-### description
-Built in damage calculator mod.
+### Description
+Built in damage calculator mod for Pokemon Rejuvenation v14. I use the games existing code to calculate the damage (pbCalcDamage in Scripts/Battle_Move.rb)
 
-### to use
-place Mods folder in patches
+### How to use
+place Mods folder in Rejuvenation-14.0/patch/
 
 ### Controls
 E -> Toggle Crit
