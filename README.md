@@ -2,14 +2,20 @@
 
 ##### Controls
 E -> Toggle Crit
+
 R -> Cycle through enemy moves for incoming damage 
+
 Shift + R -> Cycle backwards through enemy moves
+
 Hold R -> Reset to default: enemy's strongest move or hides incoming attack preview (see options)
 
 ##### Options
 Damage Calculator -> Enable or Disable the mod
+
 Damage Preview -> Choose to enable only incoming or outgoing attack previews
+
 Sync Incoming (for double battles only) -> By default, the first incoming enemy attack is their strongest move against your pokemon. In doubles, this move could be different for each ally. Enabling sync forces both allies to preview the same move (the one that does the most damage).
+
 Hide Incoming -> Hides the first incoming attack so an incoming preview is only shown after the user cycles through by pressing R.
 
 ##### TODO
