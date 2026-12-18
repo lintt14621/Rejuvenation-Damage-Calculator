@@ -17,7 +17,7 @@ Damage Calculator -> Enable or Disable the mod
 
 Damage Preview -> Choose to enable only incoming or outgoing attack previews
 
-Sync Incoming (for double battles only) -> By default, the first incoming enemy attack is their strongest move against your pokemon. In doubles, this move could be different for each ally. Enabling sync forces both allies to preview the same move (the one that does the most damage).
+Sync Incoming (for double battles only) -> By default, the first incoming enemy attack is their strongest move against your pokemon. In doubles, this could be different for each ally. Enabling sync forces both allies to preview the same move (the one that does the most damage).
 
 Hide Incoming -> Hides the first incoming attack so an incoming preview is only shown after the user cycles through by pressing R.
 
