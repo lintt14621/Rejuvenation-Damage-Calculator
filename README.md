@@ -1,6 +1,6 @@
-### Pokemon Rejuvenation Damage Calculator Mod
+## Pokemon Rejuvenation Damage Calculator Mod
 
-##### Controls
+### Controls
 E -> Toggle Crit
 
 R -> Cycle through enemy moves for incoming damage 
@@ -9,7 +9,7 @@ Shift + R -> Cycle backwards through enemy moves
 
 Hold R -> Reset to default: enemy's strongest move or hides incoming attack preview (see options)
 
-##### Options
+### Options
 Damage Calculator -> Enable or Disable the mod
 
 Damage Preview -> Choose to enable only incoming or outgoing attack previews
@@ -18,9 +18,10 @@ Sync Incoming (for double battles only) -> By default, the first incoming enemy 
 
 Hide Incoming -> Hides the first incoming attack so an incoming preview is only shown after the user cycles through by pressing R.
 
-##### TODO
+### TODO
 1. fix multihit moves
 2. fix variable base power moves (magnitude, etc)
 3. if a move will fail, calc should display nothing (fake out, etc)
 4. hovering protect, etc should set incoming damage to 0
 5. toggling megas should change stats of pokemon and update calculations
+6. bug where fainted pokemon don't get an empty hp bar 
