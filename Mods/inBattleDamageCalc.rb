@@ -1,3 +1,6 @@
+# this file handles the in battle built in damage preview
+# It includes the outgoing damage preview, incoming damage preview, and party switch menu damage preview
+
 module InBattleDamageCalc
   class << self
     attr_accessor :preview_range  # for double battles, store multiple damage ranges
@@ -142,7 +145,7 @@ module InBattleDamageCalc
   end
 
   # PARTY MENU
-  # update party ranges for all non fainted party members and party labels for the current move
+  # for all non fainted party memebers, update their incoming damage ranges for enemy move at moveid
   def self.dc_updatePartyIncoming(battle, moveid, slot = 0)
     InBattleDamageCalc.party_ranges.clear
     InBattleDamageCalc.party_labels = nil
@@ -189,14 +192,14 @@ module InBattleDamageCalc
       InBattleDamageCalc.dc_fillDamageBars(bitmap, hp, battler.totalhp, range, bar_x, bar_y, bar_width, bar_height, cur_px)
     end
 
-    # draw label incoming attack
+    # draw label of incoming attack
     if battler.index.even?
       label = InBattleDamageCalc.incoming_label[battler.index]
       return unless !label.nil?
       pbSetSmallFont(bitmap)
       if !battler.battle.doublebattle
-        bitmap.font.size = 16
-        pbDrawTextPositions(bitmap, [[label, bar_x+4, 78, false, PBScene::BOXBASE, PBScene::BOXSHADOW]])
+        bitmap.font.size = 12
+        pbDrawTextPositions(bitmap, [[label, bar_x+2, 80, false, PBScene::BOXBASE, PBScene::BOXSHADOW]])
       else
         bitmap.font.size = 12
         pbDrawTextPositions(bitmap, [[label, bar_x+bar_width, 2, true, PBScene::BOXBASE, PBScene::BOXSHADOW]])
@@ -666,3 +669,4 @@ class PokemonOptionScene
     return ret
   end
 end
+

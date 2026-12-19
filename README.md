@@ -41,3 +41,4 @@ Hide Incoming -> Hides the first incoming attack so an incoming preview is only 
 7. some labels are too big (single) - rotating text 
 8. maybe change color crit -> orange? since when pokemon is low their hp becomes red too and add outline to make it look consistent with the rest of the bar
 9. show healing moves
+10. when showing team damage preview, take into account which slot its switching into, could be important for friend guard, etc

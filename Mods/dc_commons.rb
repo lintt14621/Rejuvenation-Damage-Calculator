@@ -1,3 +1,7 @@
+# this file includes the damage calculation and other miscellaneous helper functions
+# the main damage calculation function is dc_getDamageRanges which sets up the edge cases and invokes move.pbCalcDamage
+# to perform the calculation
+
 module DamageCalc
   class << self
     attr_accessor :active
@@ -222,9 +226,6 @@ module DamageCalc
           return dmg_array
         end
 
-        # crit rate for guaranteed crit/no crit
-        crit_rate = move.pbCritRate?(attacker, opponent)
-
         # protean libero
         type = move.pbType(attacker)
         protean = ([:PROTEAN, :LIBERO].include?(attacker.ability) && (Gen < 9 || !attacker.effects[:ProteanUsed])) ||
@@ -264,6 +265,9 @@ module DamageCalc
 
         # variable base power
         var_base = dc_variableBasePower(move, attacker)
+
+        # crit rate
+        crit_rate = move.pbCritRate?(attacker, opponent)
 
         # begin calc
         DamageCalc.active = true
@@ -358,4 +362,5 @@ class PokeBattle_Move
   attr_accessor :calcbasedmg
   attr_accessor :participants
 end
+
 
