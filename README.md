@@ -1,7 +1,9 @@
 ## Pokemon Rejuvenation Damage Calculator Mod [WIP]
-<img width="513" height="386" alt="Screenshot_20261217_214647" src="https://github.com/user-attachments/assets/e212e500-df92-4386-9cbb-0ee3a6fefe9e" />
+<img width="511" height="385" alt="Screenshot_20261219_011814" src="https://github.com/user-attachments/assets/f37b0f76-47b3-4047-9c02-966bd3e061aa" />
 
-<img width="513" height="386" alt="Screenshot_20261217_214655" src="https://github.com/user-attachments/assets/8da20e8b-7b3c-485f-a6dd-0217aa998c9a" />
+<img width="511" height="385" alt="Screenshot_20261219_011641" src="https://github.com/user-attachments/assets/18227752-e8f0-4294-a246-6a4febe5063d" />
+
+<img width="511" height="385" alt="Screenshot_20261219_011620" src="https://github.com/user-attachments/assets/a9740ff8-43f8-4e8f-9a8e-c1a58ce137d8" />
 
 ### Description
 Built in damage calculator mod for Pokemon Rejuvenation v14. 
