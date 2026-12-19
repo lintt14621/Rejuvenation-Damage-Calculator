@@ -37,7 +37,6 @@ Hide Incoming -> Hides the first incoming attack so an incoming preview is only 
 3. if a move will fail, calc should display nothing (fake out, etc)
 4. hovering protect, etc should set incoming damage to 0
 5. toggling megas should change stats of pokemon and update calculations
-6. bug where fainted pokemon don't get an empty hp bar 
 7. some labels are too big (single) - rotating text 
 8. maybe change color crit -> orange? since when pokemon is low their hp becomes red too and add outline to make it look consistent with the rest of the bar
 9. show healing moves
