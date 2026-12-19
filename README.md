@@ -30,12 +30,12 @@ Sync Incoming (for double battles only) -> By default, the first incoming enemy 
 Hide Incoming -> Hides the first incoming attack so an incoming preview is only shown after the user cycles through by pressing R.
 
 ### TODO
-1. incoming mega update stat
+1. incoming mega update stat shift E toggle enemy mega/z maybe option to make default non toggled to avoid spoiling enemy item
 2. incoming z move is not previewed
 3. if a move will fail, calc should display nothing (fake out, etc)
 4. hovering protect, etc should set incoming damage to 0
 5. toggling megas should change stats of pokemon and update calculations
 6. bug where fainted pokemon don't get an empty hp bar 
-7. some labels are too big (single)
+7. some labels are too big (single) - rotating text 
 8. maybe change color crit -> orange? since when pokemon is low their hp becomes red too and add outline to make it look consistent with the rest of the bar
 9. show healing moves
