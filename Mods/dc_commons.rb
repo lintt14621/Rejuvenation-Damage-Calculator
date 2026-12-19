@@ -137,10 +137,14 @@ module DamageCalc
 
   # MAIN CALCULATOR FUNCTION (this function is what others use)
   # input: a move, battler (attacker), and battler (opponent)
+  #
   # first sets up the calculation, then call helper function: 
   # dc_calc -> dc_calcMultiHit -> dc_calcSingleHit -> move.pbCalcDamage(attacker, opponent) 
-  # move.pbCalcDamage from Script/Battle_Move.rb does the calculation 
-  # this chain of functions places 3 values [low, no_roll, high] into DamageCalcCore.last_range
+  #
+  # move.pbCalcDamage from Script/Battle_Move.rb does the calculation and  
+  # places 3 values [low, no_roll, high] into DamageCalc.last_range
+  #
+  # this chain of functions returns 3 values [low, no_roll, high] 
   # output: return list of 6 values: [low, no_roll, high, low_crit, no_roll_crit, high_crit]
   def self.dc_getDamageRanges(move, attacker, opponent)
     if move.nil? || opponent.nil? || opponent.isFainted? || move.pbIsStatus?
@@ -231,7 +235,7 @@ module DamageCalc
           attacker.type2 = nil
         end
 
-        # spectral thief
+        # spectral thief - from Battle_MoveEffects.rb
         if move.function == 0x16E
           old_att_stages = attacker.stages.dup
           old_opp_stages = opponent.stages.dup
