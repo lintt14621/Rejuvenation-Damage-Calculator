@@ -1,5 +1,3 @@
-# todo: dynamic base power moves (present, magnitude)
-#       multihit
 module DamageCalc
   class << self
     attr_accessor :active
@@ -47,10 +45,103 @@ module DamageCalc
     return fb
   end
 
-  # takes a move, battler (attacker), and battler (opponent)
-  # first sets up the calculation, then call move.pbCalcDamage(attacker, opponent) 
-  # to place 3 values [low, no_roll, high] into DamageCalcCore.last_range
-  # return list of 6 values: [low, no_roll, high, low_crit, no_roll_crit, high_crit]
+  # CALCULATION
+  # HELPER FUNCTIONS 
+  # returns range [low, no_roll, high] for a single hit
+  def self.dc_calcSingleHit(move, attacker, opponent, hitnum = 0)
+    DamageCalc.last_range = nil
+    if move.function == 0x16E # spectral thief
+      dmg = PokeBattle_Move.instance_method(:pbCalcDamage).bind(move).call(attacker, opponent, hitnum)
+    else 
+      dmg = move.pbCalcDamage(attacker, opponent, hitnum)
+    end
+    # if pbCalcDamage doesn't use pbCalcTotalDamage, (eg. immune) then last_range is still nil so want to take dmg
+    range = DamageCalc.last_range || [dmg, dmg, dmg]  
+
+    # if rolls fixed (no roll or concert field)
+    if move.battle.FE == :CONCERT1 # concert 1, min roll
+      range = [range[0]]*3
+    elsif move.battle.FE == :CONCERT4 # concert 4, max roll
+      range = [range[2]]*3
+    elsif $game_switches[:No_Damage_Rolls] && !move.battle.isOnline? # no roll active
+      range = [range[1]]*3
+    end
+
+    return range
+  end
+
+  # returns range [low, no_roll, high] for multihit 
+  # much of the code is taken from Battle_MoveEffects.rb
+  def self.dc_calcMultiHit(move, attacker, opponent, min_hits, max_hits)
+    # set up variable base power multi hit
+    if move.function == 0x0BF # triple axel, triple kick multihit moves that change base power
+      move.calcbasedmg = (attacker.crested == :LUVDISC) ? [attacker.happiness, 250].min : move.basedamage
+    elsif move.function == 0x0C1 # beatup
+      move.participants = attacker.pbBeatUpParty
+    end
+    # start calc
+    low = 0
+    no_roll = 0
+    high = 0
+    # for multihit, calc shows low is lowest roll, minimum hits - high shows max roll, max hits
+    # no roll shows no roll, min hits - no roll, max hits
+    for hitnum in 0...max_hits
+      low_single, no_roll_single, high_single = dc_calcSingleHit(move, attacker, opponent, hitnum)
+      if hitnum < min_hits
+        low += low_single
+        no_roll += no_roll_single
+      end
+      high += high_single
+    end
+    return [low, no_roll, high]
+  end
+  
+  # uses above helper functions to calculate damage return [low, no_roll, high]
+  def self.dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, force_crit)
+    DamageCalc.force_crit = force_crit
+    return dc_calcMultiHit(move, attacker, opponent, min_hits, max_hits) if var_base.nil?
+    if var_base[0] == var_base[1] && var_base[1] == var_base[2] # if concert or luvdisc
+      move.calcbasedmg = var_base[0]
+      return dc_calcMultiHit(move, attacker, opponent, min_hits, max_hits)
+    else 
+      move.calcbasedmg = var_base[0]
+      low = dc_calcMultiHit(move, attacker, opponent, min_hits, max_hits)[0]
+      move.calcbasedmg = var_base[1]
+      no_roll = dc_calcMultiHit(move, attacker, opponent, min_hits, max_hits)[1]
+      move.calcbasedmg = var_base[2]
+      high = dc_calcMultiHit(move, attacker, opponent, min_hits, max_hits)[2]
+      return [low, no_roll, high]
+    end
+  end
+
+  # return range [low_base, mid_base, high_base] of base power for variable base power moves or nil for other moves 
+  # mid_base is not used its just there to keep the same format [low, no_roll, high]
+  # much of the code is taken from Battle_MoveEffects.rb
+  def self.dc_variableBasePower(move, attacker)
+    luvdisc = [attacker.happiness || 0, 250].min
+    if move.function == 0x094 # present
+      return attacker.crested == :LUVDISC ? [0, luvdisc, luvdisc] : [0, 80, 120] # 0 because present can heal
+    elsif move.function == 0x095 # magnitude
+      return [luvdisc, luvdisc, luvdisc] if attacker.crested == :LUVDISC
+      return [10, 10, 10] if move.battle.FE == :CONCERT1
+      return [150, 150, 150] if move.battle.FE == :CONCERT4
+      return [10, 70, 150]
+    elsif move.function == 0x202 # fever pitch
+      return [luvdisc, luvdisc, luvdisc] if attacker.crested == :LUVDISC
+      return [40, 40, 40] if move.battle.FE == :CONCERT1
+      return [130, 130, 130] if move.battle.FE == :CONCERT4
+      return [40, 70, 130]
+    end
+    return nil
+  end
+
+  # MAIN CALCULATOR FUNCTION (this function is what others use)
+  # input: a move, battler (attacker), and battler (opponent)
+  # first sets up the calculation, then call helper function: 
+  # dc_calc -> dc_calcMultiHit -> dc_calcSingleHit -> move.pbCalcDamage(attacker, opponent) 
+  # move.pbCalcDamage from Script/Battle_Move.rb does the calculation 
+  # this chain of functions places 3 values [low, no_roll, high] into DamageCalcCore.last_range
+  # output: return list of 6 values: [low, no_roll, high, low_crit, no_roll_crit, high_crit]
   def self.dc_getDamageRanges(move, attacker, opponent)
     if move.nil? || opponent.nil? || opponent.isFainted? || move.pbIsStatus?
       return [0, 0, 0, 0, 0, 0]
@@ -71,6 +162,7 @@ module DamageCalc
       old_parental = attacker.effects[:ParentalBond]
       old_typh = attacker.effects[:TyphBond]
       old_cinc = attacker.effects[:CincCrest]
+      old_surging = attacker.effects[:SurgingBlessing]
       old_participants = move.participants
       # protean libero
       old_type1 = attacker.type1
@@ -111,7 +203,7 @@ module DamageCalc
           return [0, 0, 0, 0, 0, 0]
         end
         
-        # psywave
+        # psywave mid is not used
         if move.function == 0x06F
           low = (attacker.level * (move.battle.FE == :DEEPEARTH ? 1.0 : 0.5)).floor
           high = (attacker.level * (move.battle.FE == :DEEPEARTH ? 2.0 : 1.5)).floor
@@ -124,21 +216,6 @@ module DamageCalc
           dmg = move.applyTradePowerForAcc(high, attacker, opponent)
           dmg_array[2] = dmg_array[5] = dmg
           return dmg_array
-        end
-
-        # TODO variable base power
-        if move.function == 0x094 || move.function == 0x095
-          move.calcbasedmg = 80
-        end
-
-        # TODO multihit 
-        min_hits = attacker.pbGetHitNumber(move, norandomness: true)
-        if [0x0C0, 0x307].include?(move.function) || attacker.effects[:CincCrest]
-          max_hits = 5
-        elsif move.function == 0x50A
-          max_hits = 10
-        else
-          max_hits = min_hits
         end
 
         # crit rate for guaranteed crit/no crit
@@ -170,51 +247,34 @@ module DamageCalc
           end         
         end
 
+        # multi hit
+        min_hits = attacker.pbGetHitNumber(move, norandomness: true)
+        min_hits = 5 if [0x0C0, 0x307].include?(move.function) && attacker.crested == :LUVDISC # in Battle_MoveEffects luvdisc guarantees 5 hits 
+        if [0x0C0, 0x307].include?(move.function) || attacker.effects[:CincCrest] # normal 5 hit multihit
+          max_hits = 5
+        elsif move.function == 0x50A # population bomb
+          max_hits = 10
+        else
+          max_hits = min_hits # surging strike etc
+        end
+
+        # variable base power
+        var_base = dc_variableBasePower(move, attacker)
+
         # begin calc
         DamageCalc.active = true
-        DamageCalc.last_range = nil
-        # calc no_crit
-        if crit_rate < 3 # if >= 3, guaranteed crit so skip this
-          DamageCalc.force_crit = false
-          if move.function == 0x16E # spectral thief
-            dmg_range = PokeBattle_Move.instance_method(:pbCalcDamage).bind(move).call(attacker, opponent)
-          else # other
-            dmg_range = move.pbCalcDamage(attacker, opponent)
-          end
-          # if pbCalcDamage doesn't use pbCalcTotalDamage, (eg. immune) then last_range is still nil so want to take dmg_range
-          no_crit = DamageCalc.last_range || [dmg_range, dmg_range, dmg_range]  
-        end
 
-        DamageCalc.last_range = nil
-        # calc crit
-        if crit_rate >= 0 # if < 0 can't crit, skip
-          DamageCalc.force_crit = true
-          if move.function == 0x16E
-            dmg_range = PokeBattle_Move.instance_method(:pbCalcDamage).bind(move).call(attacker, opponent)
-          else # other
-            dmg_range = move.pbCalcDamage(attacker, opponent)
-          end
-          crit = DamageCalc.last_range || [dmg_range, dmg_range, dmg_range]
-        end
-
-        # if guaranteed crit/no crit
-        if crit_rate >= 3
-          no_crit = crit
-        elsif crit_rate < 0
+        if crit_rate < 0 # can't crit
+          no_crit = dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, false)
           crit = no_crit
+        elsif crit_rate >= 3 # guaranteed crit 
+          crit = dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, true)
+          no_crit = crit
+        else # calculate both crit and no crit
+          no_crit = dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, false)
+          crit = dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, true)
         end
 
-        # if rolls fixed (no roll or concert field)
-        if move.battle.FE == :CONCERT1 # concert 1, min roll
-          no_crit = [no_crit[0]]*3
-          crit = [crit[0]]*3
-        elsif move.battle.FE == :CONCERT4 # concert 4, max roll
-          no_crit = [no_crit[2]]*3
-          crit = [crit[2]]*3
-        elsif $game_switches[:No_Damage_Rolls] && !move.battle.isOnline? # no roll active
-          no_crit = [no_crit[1]]*3
-          crit = [crit[1]]*3
-        end
         return no_crit+crit
       ensure
         # restore state
@@ -233,6 +293,7 @@ module DamageCalc
         attacker.effects[:ParentalBond] = old_parental
         attacker.effects[:TyphBond] = old_typh
         attacker.effects[:CincCrest] = old_cinc
+        attacker.effects[:SurgingBlessing] = old_surging
         move.participants = old_participants
         attacker.type1 = old_type1
         attacker.type2 = old_type2
@@ -241,6 +302,7 @@ module DamageCalc
   end
 end
 
+# OVERRIDES affects the game code
 # sets up pbCalcTotalDamge to calculate low no roll and high when DamageCalc.active is true
 # also allows force_crit to add 1.5x 
 # this is called during move.pbCalcDamage(attacker, opponent)

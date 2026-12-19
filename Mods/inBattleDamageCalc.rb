@@ -253,7 +253,6 @@ module InBattleDamageCalc
         step = Input.shiftKeyPressed? ? -1 : 1
         InBattleDamageCalc.dc_cycleEnemyMove(battle, step)
         pbPlayCursorSE()
-        puts InBattleDamageCalc.incoming_label.inspect
         changed ||= :incoming
       end
       InBattleDamageCalc.key_hold_frames = 0
@@ -263,6 +262,7 @@ module InBattleDamageCalc
   end
 end
 
+# OVERRIDES BELOW
 # IN BATTLE: GETS DAMAGE RANGE AND ENABLE HOTKEY
 class PokeBattle_Scene
   # HELPER FUNCTION
@@ -337,7 +337,6 @@ class PokeBattle_Scene
       end
     end
     dc_refreshBoxes([1, 3])
-    puts InBattleDamageCalc.preview_range.inspect
   end
 
   # clear past range for outgoing after changing from menu
