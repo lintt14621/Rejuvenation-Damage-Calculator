@@ -30,7 +30,7 @@ module DamageCalc
     return list
   end
 
-  # calculation requires that pokemon are battlers, this function takes a non battler pokemon and turns them into battlers
+  # calculation requires that pokemon are battlers, this function takes a non battler pokemon and turns them into battlers used for party menu 
   # much of the code is adapted from Battle_AI.rb
   # right now just pretends the new battler is in slot 0, this could be changed to be more accurate (eg. if an active pokemon in slot 0 or 2 has friend guard, etc
   def self.dc_makePartyBattler(battle, pkmn, party_idx, slot = 0)
@@ -46,6 +46,17 @@ module DamageCalc
     fb.pbInitPokemon(pkmn_tmp, party_idx)
     fb.pbInitEffects(batonpass: false, fakebattler: true) # doesn't account for stat boosts upon switching in (maybe should set batonpass true?)
     fb.originalpokemon = pkmn # for accessing permanent effects from Battle_AI.rb
+    return fb
+  end
+
+  # makes a battler its mega to preview calculations with its mega stats before it actually evolves
+  # code from Battle_AI#checkMega
+  def self.dc_makeMegaBattler(battle, battler)
+    return battler unless !battler.nil? && battler.pokemon && (battler.hasMega? rescue false) && (!battler.isMega? rescue false)
+    fb = battle.ai.pbCloneBattler(battler.index, sourceBattler: battler)
+    fb.pokemon.makeMega # changes stats and ability to mega
+    fb.form = fb.pokemon.form
+    fb.pbUpdate(true, fakebattler: true)
     return fb
   end
 

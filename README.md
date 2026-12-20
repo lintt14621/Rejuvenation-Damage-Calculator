@@ -36,8 +36,13 @@ Hide Incoming -> Hides the first incoming attack so an incoming preview is only 
 2. incoming z move is not previewed
 3. if a move will fail, calc should display nothing (fake out, etc)
 4. hovering protect, etc should set incoming damage to 0
-5. toggling megas should change stats of pokemon and update calculations
-7. some labels are too big (single) - rotating text 
-8. maybe change color crit -> orange? since when pokemon is low their hp becomes red too and add outline to make it look consistent with the rest of the bar
-9. show healing moves
-10. when showing team damage preview, take into account which slot its switching into, could be important for friend guard, etc
+5. some labels are too big (single) - rotating text 
+6. maybe change color crit -> orange? since when pokemon is low their hp becomes red too and add outline to make it look consistent with the rest of the bar
+7. show healing moves
+8. when showing team damage preview, take into account which slot its switching into, could be important for friend guard, etc
+
+### design considerations
+1. Toggling mega updates the stats and abilities for the calculator but does not update weather conditions. The damage preview for a fire type move by Mega charizard Y is not going to factor in the sun. should weather be included in the preview?
+
+### things to test
+1. revival blessing

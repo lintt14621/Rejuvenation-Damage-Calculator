@@ -144,6 +144,23 @@ module InBattleDamageCalc
     end
   end
 
+  # calculate outgoing damage against enemies in [index] (1 and 3 are opponents) according to battler and move
+  def self.dc_updateOutgoing(battle, battler, move, index = [1, 3])
+    InBattleDamageCalc.preview_range.clear
+    return unless InBattleDamageCalc.show_outgoing? && !battler.nil? && !move.nil?
+
+    # if mega toggled, calc mega damage
+    battler = DamageCalc.dc_makeMegaBattler(battle, battler) if battle.megaEvolution[0][battle.pbGetOwnerIndex(battler.index)] == battler.index 
+
+    # for each enemy, calculate damage
+    index.each do |i|
+      opp = battle.battlers[i]
+      if !opp.nil? && opp.pokemon && !opp.isFainted?
+        InBattleDamageCalc.preview_range[i] = DamageCalc.dc_getDamageRanges(move, battler, opp)
+      end
+    end
+  end
+
   # PARTY MENU
   # for all non fainted party memebers, update their incoming damage ranges for enemy move at moveid
   def self.dc_updatePartyIncoming(battle, moveid, slot = 0)
@@ -199,7 +216,7 @@ module InBattleDamageCalc
       pbSetSmallFont(bitmap)
       if !battler.battle.doublebattle
         bitmap.font.size = 12
-        pbDrawTextPositions(bitmap, [[label, bar_x+2, 80, false, PBScene::BOXBASE, PBScene::BOXSHADOW]])
+        pbDrawTextPositions(bitmap, [[label, bar_x+4, 78, false, PBScene::BOXBASE, PBScene::BOXSHADOW]])
       else
         bitmap.font.size = 12
         pbDrawTextPositions(bitmap, [[label, bar_x+bar_width, 2, true, PBScene::BOXBASE, PBScene::BOXSHADOW]])
@@ -321,24 +338,19 @@ class PokeBattle_Scene
   end
 
   # OUTGOING DAMAGE
-  # gets outgoing damage when hovering
+  # gets outgoing damage when hovering. ttsMove is called when moving select Move 
   alias old_ttsMove ttsMove unless method_defined?(:old_ttsMove)
   def ttsMove(battler, moveIndex, zmove, interrupt = true)
     old_ttsMove(battler, moveIndex, zmove, interrupt)
-    InBattleDamageCalc.preview_range.clear
-    return unless InBattleDamageCalc.show_outgoing?
     reallyzmove = zmove && battler.pbCompatibleZMoveFromMove?(moveIndex, true)
     move = reallyzmove ? battler.zmoves[moveIndex] : battler.moves[moveIndex]
+
+    # keep last attacker and move for doubles targetting
     InBattleDamageCalc.last_attacker = battler
     InBattleDamageCalc.last_move = move
 
-    # for each enemy, calculate damage
-    [1, 3].each do |i|
-      opp = @battle.battlers[i]
-      if !(opp.nil? || !opp.pokemon || opp.isFainted?)
-        InBattleDamageCalc.preview_range[i] = DamageCalc.dc_getDamageRanges(move, battler, opp)
-      end
-    end
+    # updates damage range for outgoing attack
+    InBattleDamageCalc.dc_updateOutgoing(@battle, battler, move)
     dc_refreshBoxes([1, 3])
   end
 
@@ -393,13 +405,8 @@ class PokeBattle_Scene
     return if index == InBattleDamageCalc.last_target # dont recalculate if hovering same opponent
 
     InBattleDamageCalc.last_target = index
-    InBattleDamageCalc.preview_range.clear
-    if index >= 0 && index.odd?
-      opp = @battle.battlers[index]
-      if !opp.nil? && opp.pokemon && !opp.isFainted?
-        InBattleDamageCalc.preview_range[index] = DamageCalc.dc_getDamageRanges(InBattleDamageCalc.last_move, InBattleDamageCalc.last_attacker, opp)
-      end
-    end
+    target = (index >= 0 && index.odd?) ? [index] : []
+    InBattleDamageCalc.dc_updateOutgoing(@battle, InBattleDamageCalc.last_attacker, InBattleDamageCalc.last_move, target)
     dc_refreshBoxes([1, 3])
   end
 
@@ -435,7 +442,27 @@ class PokeBattle_Battle
       @scene.dc_clearIncoming if (@scene && @scene.respond_to?(:dc_clearIncoming)) # clear incoming damage at end of command phase 
     end
   end
+
+  # toggle megas
+  alias old_pbRegisterMegaEvolution pbRegisterMegaEvolution unless method_defined?(:old_pbRegisterMegaEvolution)
+  def pbRegisterMegaEvolution(index)
+    old_pbRegisterMegaEvolution(index)
+    if !pbIsOpposing?(index) && InBattleDamageCalc.last_attacker && InBattleDamageCalc.last_move && InBattleDamageCalc.last_attacker.index == index
+      InBattleDamageCalc.dc_updateOutgoing(self, InBattleDamageCalc.last_attacker, InBattleDamageCalc.last_move)
+      @scene.dc_refreshBoxes([1, 3]) if @scene && @scene.respond_to?(:dc_refreshBoxes)
+    end
+  end
+
+  alias old_pbUnRegisterMegaEvolution pbUnRegisterMegaEvolution unless method_defined?(:old_pbUnRegisterMegaEvolution)
+  def pbUnRegisterMegaEvolution(index)
+    old_pbUnRegisterMegaEvolution(index)
+    if !pbIsOpposing?(index) && InBattleDamageCalc.last_attacker && InBattleDamageCalc.last_move && InBattleDamageCalc.last_attacker.index == index
+      InBattleDamageCalc.dc_updateOutgoing(self, InBattleDamageCalc.last_attacker, InBattleDamageCalc.last_move)
+      @scene.dc_refreshBoxes([1, 3]) if @scene && @scene.respond_to?(:dc_refreshBoxes)
+    end
+  end
 end
+
 
 # DRAW BARS
 # draw normal bar
