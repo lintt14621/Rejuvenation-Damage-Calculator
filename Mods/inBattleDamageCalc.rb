@@ -18,6 +18,7 @@ module InBattleDamageCalc
     attr_accessor :party_ranges # damage range for each party member
     attr_accessor :party_labels # label of party move
     attr_accessor :party_battle # indicates we're in battle switch menu
+    attr_accessor :party_slot # stores which ally slot is switching (for friend guard calculation)
     attr_accessor :cycle_offset # rotate enemy move 
   end
 
@@ -36,6 +37,7 @@ module InBattleDamageCalc
   self.party_labels = nil
   self.overall_max_idx = 0
   self.party_battle = nil
+  self.party_slot = 0
   self.cycle_offset = 0
 
   # OPTIONS HELPER FUNCTIONS
@@ -79,7 +81,7 @@ module InBattleDamageCalc
 
     InBattleDamageCalc.cycle_offset = (InBattleDamageCalc.cycle_offset + step) % cycle_len
     dc_updateIncoming(battle)
-    dc_updatePartyIncoming(battle, InBattleDamageCalc.overall_max_idx || 0, 0) if !InBattleDamageCalc.party_battle.nil?
+    dc_updatePartyIncoming(battle, InBattleDamageCalc.overall_max_idx || 0, InBattleDamageCalc.party_slot) if !InBattleDamageCalc.party_battle.nil?
   end
 
   # find highest damaging move against each ally, updates enemy_move_idx to this index for each ally 
@@ -185,9 +187,16 @@ module InBattleDamageCalc
     party.each_with_index do |pkmn, p_idx|
       next if pkmn.nil? || pkmn.isEgg? || pkmn.hp <= 0
       battler = DamageCalc.dc_makePartyBattler(battle, pkmn, p_idx, slot)
+      bench = (battler != battle.battlers[0] && battler != battle.battlers[2])
 
       # find the name of the damaging move and its range
-      InBattleDamageCalc.party_ranges[pkmn] = DamageCalc.dc_getDamageRanges(move, opp, battler)
+      begin
+        old_battler = battle.battlers[slot]
+        battle.battlers[slot] = battler if bench # update party damage preview as if benched pokemon is in correct slot so that current pokemon ability doesn't affect it (friend guard)
+        InBattleDamageCalc.party_ranges[pkmn] = DamageCalc.dc_getDamageRanges(move, opp, battler)
+      ensure
+        battle.battlers[slot] = old_battler
+      end
     end
   end
 
@@ -284,7 +293,7 @@ module InBattleDamageCalc
         InBattleDamageCalc.enemy_move_idx.clear
         InBattleDamageCalc.cycle_offset = 0
         InBattleDamageCalc.dc_updateIncoming(battle)
-        InBattleDamageCalc.dc_updatePartyIncoming(battle, InBattleDamageCalc.overall_max_idx || 0) if !InBattleDamageCalc.party_battle.nil?
+        InBattleDamageCalc.dc_updatePartyIncoming(battle, InBattleDamageCalc.overall_max_idx || 0, InBattleDamageCalc.party_slot) if !InBattleDamageCalc.party_battle.nil?
         pbPlayCancelSE()
         changed ||= :incoming
       end
@@ -345,12 +354,14 @@ class PokeBattle_Scene
   def pbSwitchPlayer(indices, lax, cancancel)
     begin
       InBattleDamageCalc.party_battle = @battle
+      InBattleDamageCalc.party_slot = indices.first || 0 
       # use battle and overall_max_idx to calculate party_ranges and find name of move
-      InBattleDamageCalc.dc_updatePartyIncoming(@battle, InBattleDamageCalc.overall_max_idx || 0)
+      InBattleDamageCalc.dc_updatePartyIncoming(@battle, InBattleDamageCalc.overall_max_idx || 0, InBattleDamageCalc.party_slot)
       return old_pbSwitchPlayer(indices, lax, cancancel)
     ensure
       InBattleDamageCalc.party_battle = nil
       InBattleDamageCalc.party_labels = nil
+      InBattleDamageCalc.party_slot = 0
       InBattleDamageCalc.party_ranges.clear
       InBattleDamageCalc.key_hold_frames = 0
       InBattleDamageCalc.key_held_reset = false
