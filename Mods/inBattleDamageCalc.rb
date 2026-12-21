@@ -192,6 +192,17 @@ module InBattleDamageCalc
   end
 
   # DRAW BAR
+  # returns the same label and sets size if its too big return label+"..."
+  def self.dc_fitText(bitmap, text, max_width, size)
+    bitmap.font.size = size
+    return text if bitmap.text_size(text).width <= max_width
+    trimmed = text.dup
+    while trimmed.length > 0 && bitmap.text_size(trimmed + "...").width > max_width
+      trimmed = trimmed[0...-1]
+    end
+    return trimmed.rstrip + "..."
+  end
+      
   # draw bar and label on battle 
   def self.dc_drawBar(bitmap, battler, hp, bar_x, bar_y, bar_width, bar_height)
     # check good to draw
@@ -214,13 +225,23 @@ module InBattleDamageCalc
       label = InBattleDamageCalc.incoming_label[battler.index]
       return unless !label.nil?
       pbSetSmallFont(bitmap)
-      if !battler.battle.doublebattle
-        bitmap.font.size = 12
-        pbDrawTextPositions(bitmap, [[label, bar_x+4, 78, false, PBScene::BOXBASE, PBScene::BOXSHADOW]])
-      else
-        bitmap.font.size = 12
-        pbDrawTextPositions(bitmap, [[label, bar_x+bar_width, 2, true, PBScene::BOXBASE, PBScene::BOXSHADOW]])
-      end
+      y = battler.battle.doublebattle ? 2 : 12
+      label = InBattleDamageCalc.dc_fitText(bitmap, label, bar_width, 12) 
+      pbDrawTextPositions(bitmap, [[label, bar_x+bar_width, y, true, PBScene::BOXBASE, PBScene::BOXSHADOW]])
+    end
+  end
+
+  # draw segment
+  def self.dc_drawSegment(bitmap, seg_x, seg_w, bar_x, bar_y, bar_width, bar_height, fill_color, border_color)
+    return if seg_w <= 0
+    border_thickness = bar_height <= 8 ? 1 : 2 # 2 for battle 1 for party
+    left = (bar_height > 8 && seg_x == bar_x) ? border_thickness : 0 # left border only when 0% 
+    right = (bar_height > 8 && seg_x + seg_w == bar_x + bar_width) ? border_thickness : 0 # right border only when full
+    bitmap.fill_rect(seg_x, bar_y, seg_w, bar_height, border_color) # border 
+    inner_w = seg_w - left - right
+    inner_h = bar_height - 2 * border_thickness
+    if inner_w > 0 && inner_h > 0 # in case hp is really small dont draw fill - the hp is represented by border
+      bitmap.fill_rect(seg_x+left, bar_y+border_thickness, inner_w, inner_h, fill_color) # inner
     end
   end
 
@@ -233,11 +254,11 @@ module InBattleDamageCalc
 
     # draw 
     if InBattleDamageCalc.show_crit
-      bitmap.fill_rect(bar_x+crit_low_px, bar_y, cur_px-crit_low_px, bar_height, Color.new(150, 151, 155, 105)) # mimimum damage crit
-      bitmap.fill_rect(bar_x+crit_high_px, bar_y, crit_low_px-crit_high_px, bar_height, Color.new(255, 0, 0, 120)) # max range crit
+      InBattleDamageCalc.dc_drawSegment(bitmap, bar_x+crit_low_px, cur_px-crit_low_px, bar_x, bar_y, bar_width, bar_height, Color.new(110, 114, 126), Color.new(58, 61, 70)) # minimum 
+      InBattleDamageCalc.dc_drawSegment(bitmap, bar_x+crit_high_px, crit_low_px-crit_high_px, bar_x, bar_y, bar_width, bar_height, Color.new(235, 56, 68), Color.new(138, 18, 28)) # max crit 
     else
-      bitmap.fill_rect(bar_x+low_px, bar_y, cur_px-low_px, bar_height, Color.new(150, 151, 155, 105)) # minimum damage no crit
-      bitmap.fill_rect(bar_x+high_px, bar_y, low_px-high_px, bar_height, Color.new(255, 210, 40, 200)) # max range no crit
+      InBattleDamageCalc.dc_drawSegment(bitmap, bar_x+low_px, cur_px-low_px, bar_x, bar_y, bar_width, bar_height, Color.new(110, 114, 126), Color.new(58, 61, 70)) # minimum 
+      InBattleDamageCalc.dc_drawSegment(bitmap, bar_x+high_px, low_px-high_px, bar_x, bar_y, bar_width, bar_height, Color.new(248, 196, 48), Color.new(164, 112, 8)) # max no crit 
     end
   end
 
@@ -593,7 +614,7 @@ class PokemonScreen_Scene
     return unless !InBattleDamageCalc.party_labels.nil?
     text = InBattleDamageCalc.party_labels
     pbSetSmallFont(bitmap)
-    bitmap.font.size = 18
+    text = InBattleDamageCalc.dc_fitText(bitmap, text, 280, 25)
     pbDrawTextPositions(bitmap, [[text, 12, 296, false, Color.new(248, 248, 248), Color.new(40, 40, 40)]])
   end
 
