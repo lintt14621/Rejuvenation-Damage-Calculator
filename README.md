@@ -36,13 +36,12 @@ Hide Incoming -> Hides the first incoming attack so an incoming preview is only 
 2. incoming z move is not previewed
 3. if a move will fail, calc should display nothing (fake out, etc)
 4. hovering protect, etc should set incoming damage to 0
-5. some labels are too big (single) - rotating text 
-6. maybe change color crit -> orange? since when pokemon is low their hp becomes red too and add outline to make it look consistent with the rest of the bar
-7. show healing moves
-8. when showing team damage preview, take into account which slot its switching into, could be important for friend guard, etc
+5. show healing moves
+6. when showing team damage preview, take into account which slot its switching into, could be important for friend guard, etc
 
-### design considerations
+### design considerations and notes
 1. Toggling mega updates the stats and abilities for the calculator but does not update weather conditions. The damage preview for a fire type move by Mega charizard Y is not going to factor in the sun. should weather be included in the preview?
+2. keeping singles enemy move label next to hp number looks better imo but theres less space so a lot of moves gets cut off. Keeping it above hp bar resolves this issue but doesn't look as clean i think. rotating text a possible solution and reducing size made the resolution really bad so shouldn't do that. An easy solution is to only display move names and use shorter names for some moves (Super U.M.D Move instead of Super Ultra Mega Death Move). Reminder if moving label back: x is bar_x + 4 and y is 78
 
 ### things to test
 1. revival blessing
