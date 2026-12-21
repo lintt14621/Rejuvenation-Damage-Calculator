@@ -8,6 +8,8 @@
 ### Description
 Built in damage calculator mod for Pokemon Rejuvenation v14. 
 
+This mod does not predict enemy moves. By default, it displays the move that does the most damage and if an enemy can Mega/Z move, it assumes that it will. This can be adjusted in the controls/settings.
+
 Uses the games existing code to calculate the damage (pbCalcDamage in Scripts/Battle_Move.rb)
 
 ### How to use
