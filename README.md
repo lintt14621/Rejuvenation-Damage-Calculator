@@ -34,7 +34,6 @@ Sync Incoming (for double battles only) -> By default, the first incoming enemy 
 Hide Incoming -> Hides the first incoming attack so an incoming preview is only shown after the user cycles through by pressing R.
 
 ### TODO
-3. if a move will fail, calc should display nothing (fake out, etc)
 4. hovering protect, etc should set incoming damage to 0
 5. show healing moves
 
