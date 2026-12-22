@@ -16,13 +16,16 @@ module DamageCalc
   # eg. if facing Fluttermane and Alolan-Ninetails (with encore and aurora veil),
   # this function might return [[Fluttermane, Moonblast], [Fluttermane, Shadow Ball], [Fluttermane, Psyshock], [Fluttermane, Power Gem], [Alolan-Ninetails, Dazzling Gleam], [Alolan-Ninetails, Blizzard] 
   # note: it stores the objects, to get the string, do opp.name or move.name
-  def self.dc_enemyMoves(battle)
+  def self.dc_enemyMoves(battle, enemy_mega_z = false)
     list = []
     return list unless !battle.nil?
     [1, 3].each do |i|
       opp = battle.battlers[i]
       next if opp.nil? || !opp.pokemon || opp.isFainted?
-      opp.moves.each do |m|
+      use_z = enemy_mega_z && (battle.pbCanZMove?(i) rescue false) # check if opp can z
+      opp = DamageCalc.dc_makeMegaBattler(battle, opp) if enemy_mega_z && (battle.pbCanMegaEvolve?(i) rescue false) # change opp to mega if it can mega
+      opp.moves.each_with_index do |m, idx|
+        m = opp.zmoves[idx] if use_z && opp.pbCompatibleZMoveFromMove?(idx, true) && opp.zmoves && opp.zmoves[idx] # change enemy moves to z 
         next if m.nil? || m.pbIsStatus?
         list.push([opp, m])
       end

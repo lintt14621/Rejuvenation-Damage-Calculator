@@ -34,12 +34,9 @@ Sync Incoming (for double battles only) -> By default, the first incoming enemy 
 Hide Incoming -> Hides the first incoming attack so an incoming preview is only shown after the user cycles through by pressing R.
 
 ### TODO
-1. incoming mega update stat shift E toggle enemy mega/z maybe option to make default non toggled to avoid spoiling enemy item
-2. incoming z move is not previewed
 3. if a move will fail, calc should display nothing (fake out, etc)
 4. hovering protect, etc should set incoming damage to 0
 5. show healing moves
-6. when showing team damage preview, take into account which slot its switching into, could be important for friend guard, etc
 
 ### design considerations and notes
 1. Toggling mega updates the stats and abilities for the calculator but does not update weather conditions. The damage preview for a fire type move by Mega charizard Y is not going to factor in the sun. should weather be included in the preview?

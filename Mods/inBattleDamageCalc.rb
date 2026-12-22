@@ -20,6 +20,7 @@ module InBattleDamageCalc
     attr_accessor :party_battle # indicates we're in battle switch menu
     attr_accessor :party_slot # stores which ally slot is switching (for friend guard calculation)
     attr_accessor :cycle_offset # rotate enemy move 
+    attr_accessor :enemy_mega_z # toggle enemy mega z
   end
 
   self.preview_range = {}
@@ -39,6 +40,7 @@ module InBattleDamageCalc
   self.party_battle = nil
   self.party_slot = 0
   self.cycle_offset = 0
+  self.enemy_mega_z = true
 
   # OPTIONS HELPER FUNCTIONS
   # returns true if mod enabled
@@ -66,6 +68,11 @@ module InBattleDamageCalc
     return enabled? && ($Settings && $Settings.damageCalcHideIncoming == 1)
   end
 
+  # returns true if show enemy mega z by default
+  def self.enemy_mega_z_default?
+    return enabled? && !($Settings && $Settings.damageCalcMegaZ == 1)
+  end
+
   # INCOMING DAMAGE HELPER FUNCTIONS
   # use cycle_offset and find move idx for enemy move
   def self.dc_resolveMoveIdx(base_idx, len)
@@ -73,9 +80,14 @@ module InBattleDamageCalc
     return InBattleDamageCalc.hide? ? ((base_idx || 0) + InBattleDamageCalc.cycle_offset - 1) % len : ((base_idx || 0) + InBattleDamageCalc.cycle_offset) % len
   end
 
+  # return true if show enemy mega z (for toggle)
+  def self.enemy_mega_z?
+    return enabled? && InBattleDamageCalc.enemy_mega_z
+  end
+
   # cycle through incoming attack
   def self.dc_cycleEnemyMove(battle, step = 1)
-    enemy_moves = DamageCalc.dc_enemyMoves(battle)
+    enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?)
     return unless !enemy_moves.empty?
     cycle_len = InBattleDamageCalc.hide? ? enemy_moves.length + 1 : enemy_moves.length
 
@@ -87,7 +99,7 @@ module InBattleDamageCalc
   # find highest damaging move against each ally, updates enemy_move_idx to this index for each ally 
   def self.dc_findHighestIncoming(battle)
     # get all damaging enemy moves
-    enemy_moves = DamageCalc.dc_enemyMoves(battle)
+    enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?)
     return unless !enemy_moves.empty?
     
     overall_max = -1
@@ -124,7 +136,7 @@ module InBattleDamageCalc
     return unless InBattleDamageCalc.show_incoming?
 
     # get all damaging enemy moves
-    enemy_moves = DamageCalc.dc_enemyMoves(battle)
+    enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?)
     return unless !enemy_moves.empty?
 
     # for each ally, calculate damage
@@ -143,6 +155,7 @@ module InBattleDamageCalc
       opp, move = enemy_moves[idx]
       InBattleDamageCalc.incoming_range[p_idx] = DamageCalc.dc_getDamageRanges(move, opp, player)
       InBattleDamageCalc.incoming_label[p_idx] = "#{opp.name}: #{move.name}"
+      InBattleDamageCalc.incoming_label[p_idx].prepend("(M) ") if opp.isMega?
     end
   end
 
@@ -158,6 +171,7 @@ module InBattleDamageCalc
     index.each do |i|
       opp = battle.battlers[i]
       if !opp.nil? && opp.pokemon && !opp.isFainted?
+        opp = DamageCalc.dc_makeMegaBattler(battle, opp) if InBattleDamageCalc.enemy_mega_z? && (battle.pbCanMegaEvolve?(i) rescue false) # factor in enemy mega defense
         InBattleDamageCalc.preview_range[i] = DamageCalc.dc_getDamageRanges(move, battler, opp)
       end
     end
@@ -171,7 +185,7 @@ module InBattleDamageCalc
     return unless InBattleDamageCalc.show_incoming? && !battle.nil? && !moveid.nil?
 
     # get all damaging enemy moves
-    enemy_moves = DamageCalc.dc_enemyMoves(battle)
+    enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?)
     return unless !enemy_moves.empty? 
     idx = dc_resolveMoveIdx(moveid, enemy_moves.length)
     return unless !idx.nil?
@@ -179,6 +193,7 @@ module InBattleDamageCalc
     # get enemy move
     opp, move = enemy_moves[idx]
     InBattleDamageCalc.party_labels = "#{opp.name}: #{move.name}" # label name of enemy move
+    InBattleDamageCalc.party_labels.prepend("(M) ") if opp.isMega?
 
     # get party
     party = battle.pbPartySingleOwner(slot) # from Battle_Scene.rb pbSwitchPlayer
@@ -275,12 +290,33 @@ module InBattleDamageCalc
   def self.dc_handleHotkeys(battle)
     changed = nil
     return changed unless InBattleDamageCalc.enabled?
-    # show crit
+    # toggle
     if Input.triggerex?(:E)
-      InBattleDamageCalc.show_crit = !InBattleDamageCalc.show_crit
-      pbPlayCursorSE()
-      InBattleDamageCalc.dc_updateIncoming(battle) # in case crit changes worst case move eg. if fixed damage move was worst case before
-      changed = :crit
+      showing_worst_case = InBattleDamageCalc.hide? ? InBattleDamageCalc.cycle_offset == 1 : InBattleDamageCalc.cycle_offset == 0
+      if Input.shiftKeyPressed? # toggle enemy mega z
+        InBattleDamageCalc.enemy_mega_z = !InBattleDamageCalc.enemy_mega_z
+        InBattleDamageCalc.enemy_mega_z ? pbPlayDecisionSE() : pbPlayCancelSE()
+        # need to recalculate all values 
+        InBattleDamageCalc.enemy_move_idx.clear if showing_worst_case
+        InBattleDamageCalc.dc_updateIncoming(battle)
+        InBattleDamageCalc.dc_updatePartyIncoming(battle, InBattleDamageCalc.overall_max_idx || 0, InBattleDamageCalc.party_slot) if !InBattleDamageCalc.party_battle.nil?
+        # update outgoing to reflect enemy mega defenses
+        if !InBattleDamageCalc.preview_range.empty? && InBattleDamageCalc.last_attacker && InBattleDamageCalc.last_move
+          target = InBattleDamageCalc.target ? [InBattleDamageCalc.last_target].select { |t| t && t >= 0 && t.odd? } : [1, 3] # both enemies unless in the middle of targetting 
+          InBattleDamageCalc.dc_updateOutgoing(battle, InBattleDamageCalc.last_attacker, InBattleDamageCalc.last_move, target)
+        end
+        changed = :mega_z
+      else # toggle crit
+        InBattleDamageCalc.show_crit = !InBattleDamageCalc.show_crit
+        pbPlayCursorSE()
+        # change worst case in case crit changes it for example if fixed damage move was previous worst case and now another move does more damage
+        if showing_worst_case
+          InBattleDamageCalc.enemy_move_idx.clear
+          InBattleDamageCalc.dc_updateIncoming(battle)
+          InBattleDamageCalc.dc_updatePartyIncoming(battle, InBattleDamageCalc.overall_max_idx || 0, InBattleDamageCalc.party_slot) if !InBattleDamageCalc.party_battle.nil?
+        end
+        changed = :crit
+      end
     end
 
     return changed unless InBattleDamageCalc.show_incoming?
@@ -344,6 +380,7 @@ class PokeBattle_Scene
     old_pbBeginCommandPhase
     InBattleDamageCalc.enemy_move_idx.clear
     InBattleDamageCalc.cycle_offset = 0
+    InBattleDamageCalc.enemy_mega_z = InBattleDamageCalc.enemy_mega_z_default?
     InBattleDamageCalc.dc_updateIncoming(@battle)
     dc_refreshBoxes([0, 2])
   end
@@ -445,7 +482,7 @@ class PokeBattle_Scene
   # HOTKEYS
   def dc_handleHotkeys
     changed = InBattleDamageCalc.dc_handleHotkeys(@battle)
-    dc_refreshBoxes([0, 1, 2, 3]) if changed == :crit
+    dc_refreshBoxes([0, 1, 2, 3]) if changed == :crit || changed == :mega_z
     dc_refreshBoxes([0, 2]) if changed == :incoming
   end
 
@@ -670,6 +707,7 @@ class PokemonOptions
   attr_accessor :damageCalcSide # 0 -> both, 1 -> only our attacks, 2 -> only enemy attack
   attr_accessor :damageCalcSyncIncoming # 0 -> In doubles, show strongest incoming attack separately, 1 -> In doubles shows the same incoming attack against both pokemon
   attr_accessor :damageCalcHideIncoming # 0 -> In doubles, starts showing incoming as max damage, 1 -> Starts not showing incoming
+  attr_accessor :damageCalcMegaZ # 0 -> If enemy can mega/z, calculates assuming they do, 1 -> assumes enemy does not mega/z 
 
   # initialize default
   alias old_fixMissingValues fixMissingValues unless method_defined?(:old_fixMissingValues)
@@ -679,6 +717,7 @@ class PokemonOptions
     @damageCalcSide = 0 if @damageCalcSide.nil? # both by default
     @damageCalcSyncIncoming = 0 if @damageCalcSyncIncoming.nil? # Separate by default
     @damageCalcHideIncoming = 0 if @damageCalcHideIncoming.nil? # Show by default
+    @damageCalcMegaZ = 0 if @damageCalcMegaZ.nil? # on by default 
   end
 end
 
@@ -723,6 +762,15 @@ class PokemonOptionScene
         proc { $Settings.damageCalcHideIncoming },
         proc { |value| $Settings.damageCalcHideIncoming = value },
         _INTL("Choose to hide incoming damage at battle start. Press R to show.")
+      )
+    )
+    ret.insert(
+      idx + 5, 
+      EnumOption.new(
+        _INTL("Enemy Mega/Z"), [_INTL("On"), _INTL("Off")],
+        proc { $Settings.damageCalcMegaZ },
+        proc { |value| $Settings.damageCalcMegaZ = value },
+        _INTL("Damage preview assumes enemy always Mega/Z's. Turn off to avoid spoiling enemy items.")
       )
     )
     return ret
