@@ -21,6 +21,7 @@ module InBattleDamageCalc
     attr_accessor :party_slot # stores which ally slot is switching (for friend guard calculation)
     attr_accessor :cycle_offset # rotate enemy move 
     attr_accessor :enemy_mega_z # toggle enemy mega z
+    attr_accessor :hovering_protect # contains [battler.index, effect (:Protect or :QuickGuard, etc)] or nil if not hovering
   end
 
   self.preview_range = {}
@@ -41,6 +42,7 @@ module InBattleDamageCalc
   self.party_slot = 0
   self.cycle_offset = 0
   self.enemy_mega_z = true
+  self.hovering_protect = nil
 
   # OPTIONS HELPER FUNCTIONS
   # returns true if mod enabled
@@ -139,23 +141,49 @@ module InBattleDamageCalc
     enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?)
     return unless !enemy_moves.empty?
 
-    # for each ally, calculate damage
-    [0, 2].each do |p_idx|
-      player = battle.battlers[p_idx]
-      next if player.nil? || !player.pokemon || player.isFainted?
-      # find the name of the damaging move and its range
-      idx = InBattleDamageCalc.enemy_move_idx[p_idx] 
-      if idx.nil? || idx >= enemy_moves.length # start at highest damaging move
-        dc_findHighestIncoming(battle)
-        idx = InBattleDamageCalc.enemy_move_idx[p_idx] 
+    begin
+      # if hover protect, add that to effect
+      protect_slot, protect_type = InBattleDamageCalc.hovering_protect 
+      if !protect_type.nil?
+        if protect_type == :Protect 
+          if battle.battlers[protect_slot]
+            old_protect = battle.battlers[protect_slot].effects[:Protect]
+            battle.battlers[protect_slot].effects[:Protect] = :Protect
+          end
+        else # wide, quick, mat block
+          old_protect = battle.sides[0].effects[protect_type]
+          battle.sides[0].effects[protect_type] = true
+        end
       end
-      return unless !idx.nil? # in case no damaging move
-      idx = dc_resolveMoveIdx(idx, enemy_moves.length)
-      next if idx.nil?
-      opp, move = enemy_moves[idx]
-      InBattleDamageCalc.incoming_range[p_idx] = DamageCalc.dc_getDamageRanges(move, opp, player)
-      InBattleDamageCalc.incoming_label[p_idx] = "#{opp.name}: #{move.name}"
-      InBattleDamageCalc.incoming_label[p_idx].prepend("(M) ") if opp.isMega?
+          
+      # for each ally, calculate damage
+      [0, 2].each do |p_idx|
+        player = battle.battlers[p_idx]
+        next if player.nil? || !player.pokemon || player.isFainted?
+        # find the name of the damaging move and its range
+        idx = InBattleDamageCalc.enemy_move_idx[p_idx] 
+        if idx.nil? || idx >= enemy_moves.length # start at highest damaging move
+          dc_findHighestIncoming(battle)
+          idx = InBattleDamageCalc.enemy_move_idx[p_idx] 
+        end
+        return unless !idx.nil? # in case no damaging move
+        idx = dc_resolveMoveIdx(idx, enemy_moves.length)
+        next if idx.nil?
+        opp, move = enemy_moves[idx]
+        InBattleDamageCalc.incoming_range[p_idx] = DamageCalc.dc_getDamageRanges(move, opp, player)
+        InBattleDamageCalc.incoming_label[p_idx] = "#{opp.name}: #{move.name}"
+        InBattleDamageCalc.incoming_label[p_idx].prepend("(M) ") if opp.isMega?
+      end
+    ensure
+      if !protect_type.nil?
+        if protect_type == :Protect 
+          if battle.battlers[protect_slot]
+            battle.battlers[protect_slot].effects[:Protect] = old_protect
+          end
+        else
+          battle.sides[0].effects[protect_type] = old_protect
+        end
+      end
     end
   end
 
@@ -413,6 +441,22 @@ class PokeBattle_Scene
     old_ttsMove(battler, moveIndex, zmove, interrupt)
     reallyzmove = zmove && battler.pbCompatibleZMoveFromMove?(moveIndex, true)
     move = reallyzmove ? battler.zmoves[moveIndex] : battler.moves[moveIndex]
+    return if move.nil?
+
+    # check if hovering protect move
+    protect_type = nil
+    protect_type = :Protect if [0x0AA, 0x133, 0x140, 0x15C, 0x188, 0x50C, 0x524].include?(move.function)
+    protect_type = :WideGuard if move.function == 0x0AC
+    protect_type = :QuickGuard if move.function == 0x0AB
+    protect_type = :MatBlock if move.function == 0x154 && battler.turncount == 0
+
+    # if hovering protect, updates incoming attack
+    new_protect = protect_type ? [battler.index, protect_type] : nil
+    if InBattleDamageCalc.hovering_protect != new_protect
+      InBattleDamageCalc.hovering_protect = new_protect
+      InBattleDamageCalc.dc_updateIncoming(@battle)
+      dc_refreshBoxes([0, 2])
+    end
 
     # keep last attacker and move for doubles targetting
     InBattleDamageCalc.last_attacker = battler
@@ -429,8 +473,16 @@ class PokeBattle_Scene
     begin
       return old_pbFightMenu(index)
     ensure
+      # updates outgoing 
       InBattleDamageCalc.preview_range.clear
       dc_refreshBoxes([1, 3])
+
+      # updates incoming if user was hovering protect
+      if !InBattleDamageCalc.hovering_protect.nil?
+        InBattleDamageCalc.hovering_protect = nil
+        InBattleDamageCalc.dc_updateIncoming(@battle)
+        dc_refreshBoxes([0, 2])
+      end
     end
   end
 

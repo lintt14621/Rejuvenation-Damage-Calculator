@@ -18,6 +18,8 @@ place Mods folder in Rejuvenation-14.0/patch/
 ### Controls
 E -> Toggle Crit
 
+Shift E -> Toggle enemy mega/z for incoming damage
+
 R -> Cycle through enemy moves for incoming damage 
 
 Shift + R -> Cycle backwards through enemy moves
@@ -33,13 +35,13 @@ Sync Incoming (for double battles only) -> By default, the first incoming enemy 
 
 Hide Incoming -> Hides the first incoming attack so an incoming preview is only shown after the user cycles through by pressing R.
 
+Enemy Mega/Z -> By default, the incoming enemy attack calculation always assumes the enemy uses their mega/z if they have it. Turn this off to avoid spoilers.
+
 ### TODO
-4. hovering protect, etc should set incoming damage to 0
 5. show healing moves
 
-### design considerations and notes
-1. Toggling mega updates the stats and abilities for the calculator but does not update weather conditions. The damage preview for a fire type move by Mega charizard Y is not going to factor in the sun. should weather be included in the preview?
-2. keeping singles enemy move label next to hp number looks better imo but theres less space so a lot of moves gets cut off. Keeping it above hp bar resolves this issue but doesn't look as clean i think. rotating text a possible solution and reducing size made the resolution really bad so shouldn't do that. An easy solution is to only display move names and use shorter names for some moves (Super U.M.D Move instead of Super Ultra Mega Death Move). Reminder if moving label back: x is bar_x + 4 and y is 78
+### notes
+1. The calculator factors in current battle conditions so some calculations may be inaccurate. For example, toggling mega updates the stats and abilities for the calculator but does not update weather conditions. The damage preview for a fire type move by Mega charizard Y is not going to factor in the sun. Also, if an enemy uses reflect before your physical attack the calculation will also be inaccurate.
 
 ### things to test
 1. revival blessing

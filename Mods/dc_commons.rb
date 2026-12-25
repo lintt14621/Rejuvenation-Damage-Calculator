@@ -165,161 +165,169 @@ module DamageCalc
   # this chain of functions returns 3 values [low, no_roll, high] 
   # output: return list of 6 values: [low, no_roll, high, low_crit, no_roll_crit, high_crit]
   def self.dc_getDamageRanges(move, attacker, opponent)
+    # return 0 if status
     if move.nil? || opponent.nil? || opponent.isFainted? || move.pbIsStatus?
       return [0, 0, 0, 0, 0, 0]
-    else
-      # store old values to restore at the end since it may be changed during calculation (eg. protean types)
-      old_preemptive = move.preEmptiveCalc
-      # for moldbreaker
-      old_moldbroken = opponent.moldbroken
-      # for spectral thief
-      old_att_stages = nil
-      old_opp_stages = nil
-      # for moves that change type or category (Tera Starstorm, etc)
-      old_type = move.type
-      old_category = move.category
-      # for moves with dynamic base power (magnitude, etc)
-      old_calcbasedmg = move.calcbasedmg
-      # for multihit
-      old_parental = attacker.effects[:ParentalBond]
-      old_typh = attacker.effects[:TyphBond]
-      old_cinc = attacker.effects[:CincCrest]
-      old_surging = attacker.effects[:SurgingBlessing]
-      old_participants = move.participants
-      # protean libero
-      old_type1 = attacker.type1
-      old_type2 = attacker.type2
-
-      # begin setup for calculation
-      begin
-        move.preEmptiveCalc = true
-        # edge cases
-        # activate moldbreaker
-        opponent.moldbroken = ([:MOLDBREAKER, :TERAVOLT, :TURBOBLAZE].include?(attacker.ability) || [0x166, 0x176, 0x200].include?(move.function)) && 
-          !opponent.hasWorkingItem(:ABILITYSHIELD)
-
-        # update moves that change type
-        if move.function == 0x20E # mirror beam
-          move.type = move.smartDamageType(attacker, opponent, attacker.effects[:ReflectorTypes] + [$cache.moves[move.move].type])        
-        elsif move.function == 0x206 # probopass crest
-          move.type = move.smartDamageType(attacker, opponent, [:STEEL, :ROCK, :ELECTRIC])
-        end
-
-        # update moves that change category
-        if [0x176, 0x20D, 0x309, 0x80A, 0x80B, 0x81E, 0x82A].include?(move.function) || # Photon Geyser, etc
-            (move.function == 0x522 && attacker.isStellarTerapagos?) || # Tera Starstorm
-            (move.function == 0x9F && (attacker.crested == :SILVALLY || # Multi attack
-            move.battle.FE == :DEUXFINALIS))
-          movetarget = ([0x176, 0x522, 0x82A].include?(move.function) || move.function == 0x9F && move.battle.FE != :DEUXFINALIS) ? nil : opponent
-          moldBrokenArray = [0, 1, 2, 3].map{|idx| move.battle.battlers[idx].moldbroken}
-          move.category = move.smartDamageCategory(attacker, movetarget, moldBrokenArray: moldBrokenArray)
-        end
-
-        # check immunities
-        hitflags = [:Success]
-        move.pbTypeImmunities(attacker, [opponent], hitflags)
-        if (hitflags.first != :Success || 
-            move.bulletMove? && (opponent.ability == :BULLETPROOF && !opponent.moldbroken) || 
-            (move.battle.pbWeather(attacker) == :SUNNYDAY && move.battle.state.effects[:HarshSunlight] && move.pbType(attacker) == :WATER) ||
-            (move.battle.pbWeather(attacker) == :RAINDANCE && move.battle.state.effects[:HeavyRain] && move.pbType(attacker) == :FIRE))
-          return [0, 0, 0, 0, 0, 0]
-        end
-        
-        # psywave mid is not used
-        if move.function == 0x06F
-          low = (attacker.level * (move.battle.FE == :DEEPEARTH ? 1.0 : 0.5)).floor
-          high = (attacker.level * (move.battle.FE == :DEEPEARTH ? 2.0 : 1.5)).floor
-          mid = ((low + high) / 2.0).floor
-          dmg_array = []
-          dmg = move.applyTradePowerForAcc(low, attacker, opponent)
-          dmg_array[0] = dmg_array[3] = dmg
-          dmg = move.applyTradePowerForAcc(mid, attacker, opponent)
-          dmg_array[1] = dmg_array[4] = dmg
-          dmg = move.applyTradePowerForAcc(high, attacker, opponent)
-          dmg_array[2] = dmg_array[5] = dmg
-          return dmg_array
-        end
-
-        # protean libero
-        type = move.pbType(attacker)
-        protean = ([:PROTEAN, :LIBERO].include?(attacker.ability) && (Gen < 9 || !attacker.effects[:ProteanUsed])) ||
-          (attacker.crested == :GOTHITELLE && [:PSYCHIC, :DARK].include?(type)) ||
-        (attacker.crested == :REUNICLUS && ((move.pbIsPhysical?(attacker) && type == :FIGHTING) || (move.pbIsSpecial?(attacker) && type == :PSYCHIC)))
-        if protean
-          attacker.type1 = move.pbType(attacker)
-          attacker.type2 = nil
-        end
-
-        # spectral thief - from Battle_MoveEffects.rb
-        if move.function == 0x16E
-          old_att_stages = attacker.stages.dup
-          old_opp_stages = opponent.stages.dup
-          for i in PBStats::All
-            if opponent.stages[i] > 0
-              oppboost = opponent.stages[i]
-              oppboost *= 2 if attacker.ability == :SIMPLE
-              oppboost *= -1 if attacker.ability == :CONTRARY
-              attacker.stages[i] += oppboost
-              attacker.stages[i] = attacker.stages[i].clamp(-6, 6)
-              opponent.stages[i] = 0
-            end
-          end         
-        end
-
-        # multi hit
-        min_hits = attacker.pbGetHitNumber(move, norandomness: true)
-        min_hits = 5 if [0x0C0, 0x307].include?(move.function) && attacker.crested == :LUVDISC # in Battle_MoveEffects luvdisc guarantees 5 hits 
-        if [0x0C0, 0x307].include?(move.function) || attacker.effects[:CincCrest] # normal 5 hit multihit
-          max_hits = 5
-        elsif move.function == 0x50A # population bomb
-          max_hits = 10
-        else
-          max_hits = min_hits # surging strike etc
-        end
-
-        # variable base power
-        var_base = dc_variableBasePower(move, attacker)
-
-        # crit rate
-        crit_rate = move.pbCritRate?(attacker, opponent)
-
-        # begin calc
-        DamageCalc.active = true
-
-        if crit_rate < 0 # can't crit
-          no_crit = dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, false)
-          crit = no_crit
-        elsif crit_rate >= 3 # guaranteed crit 
-          crit = dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, true)
-          no_crit = crit
-        else # calculate both crit and no crit
-          no_crit = dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, false)
-          crit = dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, true)
-        end
-
-        return no_crit+crit
-      ensure
-        # restore state
-        DamageCalc.active = false
-        DamageCalc.force_crit = nil
-        DamageCalc.last_range = nil
-        move.preEmptiveCalc = old_preemptive
-        opponent.moldbroken = old_moldbroken
-        if !old_att_stages.nil? && !old_opp_stages.nil?
-          attacker.stages.replace(old_att_stages)
-          opponent.stages.replace(old_opp_stages)
-        end
-        move.type = old_type
-        move.category = old_category
-        move.calcbasedmg = old_calcbasedmg
-        attacker.effects[:ParentalBond] = old_parental
-        attacker.effects[:TyphBond] = old_typh
-        attacker.effects[:CincCrest] = old_cinc
-        attacker.effects[:SurgingBlessing] = old_surging
-        move.participants = old_participants
-        attacker.type1 = old_type1
-        attacker.type2 = old_type2
+    end
+    # return 0 if protect from Battler#pbSuccessCheck
+    if move.canProtect? && !move.zmove && !move.unseenFistCheck(attacker) && !(move.move == :KOWTOWCLEAVE && move.battle.FE == :CHESS)
+      if opponent.effects[:Protect] || opponent.pbOwnSide.effects[:MatBlock] ||
+          (opponent.pbOwnSide.effects[:WideGuard] && [:AllOpposing, :AllNonUsers].include?(attacker.pbTarget(move))) ||
+          opponent.pbOwnSide.effects[:QuickGuard] && move.priorityCheck(attacker) > 0
+        return [0, 0, 0, 0, 0, 0] 
       end
+    end
+    # store old values to restore at the end since it may be changed during calculation (eg. protean types)
+    old_preemptive = move.preEmptiveCalc
+    # for moldbreaker
+    old_moldbroken = opponent.moldbroken
+    # for spectral thief
+    old_att_stages = nil
+    old_opp_stages = nil
+    # for moves that change type or category (Tera Starstorm, etc)
+    old_type = move.type
+    old_category = move.category
+    # for moves with dynamic base power (magnitude, etc)
+    old_calcbasedmg = move.calcbasedmg
+    # for multihit
+    old_parental = attacker.effects[:ParentalBond]
+    old_typh = attacker.effects[:TyphBond]
+    old_cinc = attacker.effects[:CincCrest]
+    old_surging = attacker.effects[:SurgingBlessing]
+    old_participants = move.participants
+    # protean libero
+    old_type1 = attacker.type1
+    old_type2 = attacker.type2
+
+    # begin setup for calculation
+    begin
+      move.preEmptiveCalc = true
+      # edge cases
+      # activate moldbreaker
+      opponent.moldbroken = ([:MOLDBREAKER, :TERAVOLT, :TURBOBLAZE].include?(attacker.ability) || [0x166, 0x176, 0x200].include?(move.function)) && 
+        !opponent.hasWorkingItem(:ABILITYSHIELD)
+
+      # update moves that change type
+      if move.function == 0x20E # mirror beam
+        move.type = move.smartDamageType(attacker, opponent, attacker.effects[:ReflectorTypes] + [$cache.moves[move.move].type])        
+      elsif move.function == 0x206 # probopass crest
+        move.type = move.smartDamageType(attacker, opponent, [:STEEL, :ROCK, :ELECTRIC])
+      end
+
+      # update moves that change category
+      if [0x176, 0x20D, 0x309, 0x80A, 0x80B, 0x81E, 0x82A].include?(move.function) || # Photon Geyser, etc
+          (move.function == 0x522 && attacker.isStellarTerapagos?) || # Tera Starstorm
+          (move.function == 0x9F && (attacker.crested == :SILVALLY || # Multi attack
+          move.battle.FE == :DEUXFINALIS))
+        movetarget = ([0x176, 0x522, 0x82A].include?(move.function) || move.function == 0x9F && move.battle.FE != :DEUXFINALIS) ? nil : opponent
+        moldBrokenArray = [0, 1, 2, 3].map{|idx| move.battle.battlers[idx].moldbroken}
+        move.category = move.smartDamageCategory(attacker, movetarget, moldBrokenArray: moldBrokenArray)
+      end
+
+      # check immunities
+      hitflags = [:Success]
+      move.pbTypeImmunities(attacker, [opponent], hitflags)
+      if (hitflags.first != :Success || 
+          move.bulletMove? && (opponent.ability == :BULLETPROOF && !opponent.moldbroken) || 
+          (move.battle.pbWeather(attacker) == :SUNNYDAY && move.battle.state.effects[:HarshSunlight] && move.pbType(attacker) == :WATER) ||
+          (move.battle.pbWeather(attacker) == :RAINDANCE && move.battle.state.effects[:HeavyRain] && move.pbType(attacker) == :FIRE))
+        return [0, 0, 0, 0, 0, 0]
+      end
+      
+      # psywave mid is not used
+      if move.function == 0x06F
+        low = (attacker.level * (move.battle.FE == :DEEPEARTH ? 1.0 : 0.5)).floor
+        high = (attacker.level * (move.battle.FE == :DEEPEARTH ? 2.0 : 1.5)).floor
+        mid = ((low + high) / 2.0).floor
+        dmg_array = []
+        dmg = move.applyTradePowerForAcc(low, attacker, opponent)
+        dmg_array[0] = dmg_array[3] = dmg
+        dmg = move.applyTradePowerForAcc(mid, attacker, opponent)
+        dmg_array[1] = dmg_array[4] = dmg
+        dmg = move.applyTradePowerForAcc(high, attacker, opponent)
+        dmg_array[2] = dmg_array[5] = dmg
+        return dmg_array
+      end
+
+      # protean libero
+      type = move.pbType(attacker)
+      protean = ([:PROTEAN, :LIBERO].include?(attacker.ability) && (Gen < 9 || !attacker.effects[:ProteanUsed])) ||
+        (attacker.crested == :GOTHITELLE && [:PSYCHIC, :DARK].include?(type)) ||
+      (attacker.crested == :REUNICLUS && ((move.pbIsPhysical?(attacker) && type == :FIGHTING) || (move.pbIsSpecial?(attacker) && type == :PSYCHIC)))
+      if protean
+        attacker.type1 = move.pbType(attacker)
+        attacker.type2 = nil
+      end
+
+      # spectral thief - from Battle_MoveEffects.rb
+      if move.function == 0x16E
+        old_att_stages = attacker.stages.dup
+        old_opp_stages = opponent.stages.dup
+        for i in PBStats::All
+          if opponent.stages[i] > 0
+            oppboost = opponent.stages[i]
+            oppboost *= 2 if attacker.ability == :SIMPLE
+            oppboost *= -1 if attacker.ability == :CONTRARY
+            attacker.stages[i] += oppboost
+            attacker.stages[i] = attacker.stages[i].clamp(-6, 6)
+            opponent.stages[i] = 0
+          end
+        end         
+      end
+
+      # multi hit
+      min_hits = attacker.pbGetHitNumber(move, norandomness: true)
+      min_hits = 5 if [0x0C0, 0x307].include?(move.function) && attacker.crested == :LUVDISC # in Battle_MoveEffects luvdisc guarantees 5 hits 
+      if [0x0C0, 0x307].include?(move.function) || attacker.effects[:CincCrest] # normal 5 hit multihit
+        max_hits = 5
+      elsif move.function == 0x50A # population bomb
+        max_hits = 10
+      else
+        max_hits = min_hits # surging strike etc
+      end
+
+      # variable base power
+      var_base = dc_variableBasePower(move, attacker)
+
+      # crit rate
+      crit_rate = move.pbCritRate?(attacker, opponent)
+
+      # begin calc
+      DamageCalc.active = true
+
+      if crit_rate < 0 # can't crit
+        no_crit = dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, false)
+        crit = no_crit
+      elsif crit_rate >= 3 # guaranteed crit 
+        crit = dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, true)
+        no_crit = crit
+      else # calculate both crit and no crit
+        no_crit = dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, false)
+        crit = dc_calc(move, attacker, opponent, min_hits, max_hits, var_base, true)
+      end
+
+      return no_crit+crit
+    ensure
+      # restore state
+      DamageCalc.active = false
+      DamageCalc.force_crit = nil
+      DamageCalc.last_range = nil
+      move.preEmptiveCalc = old_preemptive
+      opponent.moldbroken = old_moldbroken
+      if !old_att_stages.nil? && !old_opp_stages.nil?
+        attacker.stages.replace(old_att_stages)
+        opponent.stages.replace(old_opp_stages)
+      end
+      move.type = old_type
+      move.category = old_category
+      move.calcbasedmg = old_calcbasedmg
+      attacker.effects[:ParentalBond] = old_parental
+      attacker.effects[:TyphBond] = old_typh
+      attacker.effects[:CincCrest] = old_cinc
+      attacker.effects[:SurgingBlessing] = old_surging
+      move.participants = old_participants
+      attacker.type1 = old_type1
+      attacker.type2 = old_type2
     end
   end
 end
