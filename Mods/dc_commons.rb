@@ -16,18 +16,33 @@ module DamageCalc
   # eg. if facing Fluttermane and Alolan-Ninetails (with encore and aurora veil),
   # this function might return [[Fluttermane, Moonblast], [Fluttermane, Shadow Ball], [Fluttermane, Psyshock], [Fluttermane, Power Gem], [Alolan-Ninetails, Dazzling Gleam], [Alolan-Ninetails, Blizzard] 
   # note: it stores the objects, to get the string, do opp.name or move.name
-  def self.dc_enemyMoves(battle, enemy_mega_z = false)
+  def self.dc_enemyMoves(battle, enemy_mega_z = false, include_allies = false)
     list = []
     return list unless !battle.nil?
     [1, 3].each do |i|
       opp = battle.battlers[i]
       next if opp.nil? || !opp.pokemon || opp.isFainted?
-      use_z = enemy_mega_z && (battle.pbCanZMove?(i) rescue false) # check if opp can z
-      opp = DamageCalc.dc_makeMegaBattler(battle, opp) if enemy_mega_z && (battle.pbCanMegaEvolve?(i) rescue false) # change opp to mega if it can mega
+      use_z = enemy_mega_z && (battle.pbCanZMove?(i)) # check if opp can z
+      opp = DamageCalc.dc_makeMegaBattler(battle, opp) if enemy_mega_z && (battle.pbCanMegaEvolve?(i)) # change opp to mega if it can mega
       opp.moves.each_with_index do |m, idx|
         m = opp.zmoves[idx] if use_z && opp.pbCompatibleZMoveFromMove?(idx, true) && opp.zmoves && opp.zmoves[idx] # change enemy moves to z 
         next if m.nil? || m.pbIsStatus?
         list.push([opp, m])
+      end
+    end
+    # for double battle, if ally has move that hits all enemies, add that to the list too
+    if include_allies && battle.doublebattle
+      [0, 2].each do |i|
+        ally = battle.battlers[i]
+        next if ally.nil? || !ally.pokemon || ally.isFainted?
+        if battle.megaEvolution[0][battle.pbGetOwnerIndex(i)] == i || # if first ally is mega toggled, make mega
+            enemy_mega_z && battle.aiControlled?(i) && (battle.pbCanMegaEvolve?(i)) # if ally is ai controlled and can mega, make mega
+          ally = DamageCalc.dc_makeMegaBattler(battle, ally) 
+        end
+        ally.moves.each do |m|
+          next if m.nil? || m.pbIsStatus? || ally.pbTarget(m) != :AllNonUsers
+          list.push([ally, m])
+        end
       end
     end
     return list
@@ -55,12 +70,36 @@ module DamageCalc
   # makes a battler its mega to preview calculations with its mega stats before it actually evolves
   # code from Battle_AI#checkMega
   def self.dc_makeMegaBattler(battle, battler)
-    return battler unless !battler.nil? && battler.pokemon && (battler.hasMega? rescue false) && (!battler.isMega? rescue false)
+    return battler unless !battler.nil? && battler.pokemon && (battler.hasMega?) && (!battler.isMega?)
     fb = battle.ai.pbCloneBattler(battler.index, sourceBattler: battler)
     fb.pokemon.makeMega # changes stats and ability to mega
     fb.form = fb.pokemon.form
     fb.pbUpdate(true, fakebattler: true)
     return fb
+  end
+
+  # set weather when previewing if mega has weather ability
+  def self.dc_megaWeather(battle, attacker, opponent, old_battlers)
+    weather_effect_map = {}
+    weather_effect_map[:DROUGHT] = [:SUNNYDAY, false]
+    weather_effect_map[:DRIZZLE] = [:RAINDANCE, false]
+    weather_effect_map[:SANDSTREAM] = [:SANDSTORM, false]
+    weather_effect_map[:SNOWWARNING] = [:SNOW, false]
+    weather_effect_map[:DELTASTREAM] = [:STRONGWINDS, true]
+    [attacker, opponent].compact.sort_by { |b| -b.speed }.each do |b| # fastest first
+      curr = battle.battlers[b.index]
+      # see getDamagesRanges for old_battlers. only go on if the current on field pokemon is not mega and the preview pokemon (b) is mega
+      next unless old_battlers.key?(b.index) 
+      next if weather_effect_map[b.ability].nil?
+      weather, is_primal = weather_effect_map[b.ability]
+      next unless battle.canSetWeather?(weather, primal: is_primal)
+      battle.weather = weather
+      if b.ability == :DELTASTREAM
+        battle.state.effects[:DeltaStream] = true 
+        battle.state.effects[:HarshSunlight] = false 
+        battle.state.effects[:HeavyRain] = false 
+      end
+    end
   end
 
   # CALCULATION
@@ -166,7 +205,7 @@ module DamageCalc
   # output: return list of 6 values: [low, no_roll, high, low_crit, no_roll_crit, high_crit]
   def self.dc_getDamageRanges(move, attacker, opponent)
     # return 0 if status
-    if move.nil? || opponent.nil? || opponent.isFainted? || move.pbIsStatus?
+    if move.nil? || opponent.nil? || opponent.isFainted? || move.pbIsStatus? || attacker.index == opponent.index
       return [0, 0, 0, 0, 0, 0]
     end
     # return 0 if protect from Battler#pbSuccessCheck
@@ -198,6 +237,12 @@ module DamageCalc
     # protean libero
     old_type1 = attacker.type1
     old_type2 = attacker.type2
+    # mega weather
+    old_weather = move.battle.weather
+    old_delta_stream = move.battle.state.effects[:DeltaStream]
+    old_harsh_sunlight = move.battle.state.effects[:HarshSunlight] 
+    old_heavy_rain = move.battle.state.effects[:HeavyRain] 
+    old_battlers = {}
 
     # begin setup for calculation
     begin
@@ -224,11 +269,25 @@ module DamageCalc
         move.category = move.smartDamageCategory(attacker, movetarget, moldBrokenArray: moldBrokenArray)
       end
 
+      # if previewing mega, b is the cloned mega pokemon and curr is the current on field pokemon. 
+      # for calc if we're previewing the mega, set the on field pokemon to the mega'ed clone so their abilities are updated to their mega
+      [attacker, opponent].each do |b| 
+        curr = move.battle.battlers[b.index] 
+        if curr && b.isMega? && !curr.isMega?
+          old_battlers[b.index] = curr
+          move.battle.battlers[b.index] = b
+        end
+      end
+
+      # apply weather for mega preview
+      dc_megaWeather(move.battle, attacker, opponent, old_battlers)
+
       # check immunities
       hitflags = [:Success]
       move.pbTypeImmunities(attacker, [opponent], hitflags)
       if (hitflags.first != :Success || 
-          move.bulletMove? && (opponent.ability == :BULLETPROOF && !opponent.moldbroken) || 
+          (move.bulletMove? && (opponent.ability == :BULLETPROOF && !opponent.moldbroken)) || 
+          (!attacker.pbIsOpposing?(opponent.index) && opponent.ability == :TELEPATHY && !opponent.moldbroken) ||
           (move.battle.pbWeather(attacker) == :SUNNYDAY && move.battle.state.effects[:HarshSunlight] && move.pbType(attacker) == :WATER) ||
           (move.battle.pbWeather(attacker) == :RAINDANCE && move.battle.state.effects[:HeavyRain] && move.pbType(attacker) == :FIRE))
         return [0, 0, 0, 0, 0, 0]
@@ -328,6 +387,13 @@ module DamageCalc
       move.participants = old_participants
       attacker.type1 = old_type1
       attacker.type2 = old_type2
+      move.battle.weather = old_weather
+      move.battle.state.effects[:DeltaStream] = old_delta_stream
+      move.battle.state.effects[:HarshSunlight] = old_harsh_sunlight
+      move.battle.state.effects[:HeavyRain] = old_heavy_rain
+      old_battlers.each do |idx, original| 
+        move.battle.battlers[idx] = original
+      end
     end
   end
 end

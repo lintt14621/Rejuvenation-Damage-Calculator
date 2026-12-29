@@ -41,6 +41,6 @@ Hide Incoming -> Hides the first incoming attack so an incoming preview is only 
 Enemy Mega/Z -> By default, the incoming enemy attack calculation always assumes the enemy uses their mega/z if they have it. Turn this off to avoid spoilers.
 
 ### notes
-1. The calculator factors in current battle conditions so some calculations may be inaccurate. For example, toggling mega updates the stats and abilities for the calculator but does not update weather conditions. The damage preview for a fire type move by Mega charizard Y is not going to factor in the sun. Also, if an enemy uses reflect before your physical attack the calculation will also be inaccurate.
+1. The calculator factors in current battle conditions so some calculations may be inaccurate. For example, if an enemy uses reflect before you attack the calculation may be inaccurate.
 2. Dynamic moves like Metronome or Nature Power currently does not show up in the calculations
 3. During playtest, some previews involving crest pokemon behaved strangely

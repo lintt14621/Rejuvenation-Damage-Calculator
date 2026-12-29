@@ -89,7 +89,7 @@ module InBattleDamageCalc
 
   # cycle through incoming attack
   def self.dc_cycleEnemyMove(battle, step = 1)
-    enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?)
+    enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?, true)
     return unless !enemy_moves.empty?
     cycle_len = InBattleDamageCalc.hide? ? enemy_moves.length + 1 : enemy_moves.length
 
@@ -101,7 +101,7 @@ module InBattleDamageCalc
   # find highest damaging move against each ally, updates enemy_move_idx to this index for each ally 
   def self.dc_findHighestIncoming(battle)
     # get all damaging enemy moves
-    enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?)
+    enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?, true)
     return unless !enemy_moves.empty?
     
     overall_max = -1
@@ -138,7 +138,7 @@ module InBattleDamageCalc
     return unless InBattleDamageCalc.show_incoming?
 
     # get all damaging enemy moves
-    enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?)
+    enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?, true)
     return unless !enemy_moves.empty?
 
     begin
@@ -199,7 +199,7 @@ module InBattleDamageCalc
     index.each do |i|
       opp = battle.battlers[i]
       if !opp.nil? && opp.pokemon && !opp.isFainted?
-        opp = DamageCalc.dc_makeMegaBattler(battle, opp) if InBattleDamageCalc.enemy_mega_z? && (battle.pbCanMegaEvolve?(i) rescue false) # factor in enemy mega defense
+        opp = DamageCalc.dc_makeMegaBattler(battle, opp) if InBattleDamageCalc.enemy_mega_z? && (battle.pbCanMegaEvolve?(i)) # factor in enemy mega defense
         InBattleDamageCalc.preview_range[i] = DamageCalc.dc_getDamageRanges(move, battler, opp)
       end
     end
@@ -213,7 +213,7 @@ module InBattleDamageCalc
     return unless InBattleDamageCalc.show_incoming? && !battle.nil? && !moveid.nil?
 
     # get all damaging enemy moves
-    enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?)
+    enemy_moves = DamageCalc.dc_enemyMoves(battle, InBattleDamageCalc.enemy_mega_z?, true)
     return unless !enemy_moves.empty? 
     idx = dc_resolveMoveIdx(moveid, enemy_moves.length)
     return unless !idx.nil?
