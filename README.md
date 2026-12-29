@@ -8,12 +8,15 @@
 ### Description
 Built in damage calculator mod for Pokemon Rejuvenation v14. 
 
-This mod does not predict enemy moves. By default, it displays the move that does the most damage and if an enemy can Mega/Z move, it assumes that it will. This can be adjusted in the controls/settings.
+This mod does not predict enemy moves. By default, it displays the move that does the most damage. 
+
+If an enemy has Mega/Z move, it assumes that it will use it. This can be adjusted in the controls/settings.
 
 Uses the games existing code to calculate the damage (pbCalcDamage in Scripts/Battle_Move.rb)
 
 ### How to use
-place Mods folder in Rejuvenation-14.0/patch/
+1. download from releases and unzip.
+2. place Mods folder in Rejuvenation-14.0/patch/ (Rejuvenation-14.0-[linux/windows/mac]/patch/Mods)
 
 ### Controls
 E -> Toggle Crit
@@ -40,3 +43,4 @@ Enemy Mega/Z -> By default, the incoming enemy attack calculation always assumes
 ### notes
 1. The calculator factors in current battle conditions so some calculations may be inaccurate. For example, toggling mega updates the stats and abilities for the calculator but does not update weather conditions. The damage preview for a fire type move by Mega charizard Y is not going to factor in the sun. Also, if an enemy uses reflect before your physical attack the calculation will also be inaccurate.
 2. Dynamic moves like Metronome or Nature Power currently does not show up in the calculations
+3. During playtest, some previews involving crest pokemon behaved strangely
