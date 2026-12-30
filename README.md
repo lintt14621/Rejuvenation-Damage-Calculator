@@ -42,5 +42,10 @@ Enemy Mega/Z -> By default, the incoming enemy attack calculation always assumes
 
 ### notes
 1. The calculator factors in current battle conditions so some calculations may be inaccurate. For example, if an enemy uses reflect before you attack the calculation may be inaccurate.
-2. Dynamic moves like Metronome or Nature Power currently does not show up in the calculations
-3. During playtest, some previews involving crest pokemon behaved strangely
+2. Dynamic moves like Metronome, Helping Hand, or Counter does not show up in the calculations
+
+### todo/bugs
+3. Add nature power/mirrormove
+3. During playtest, some previews involving crest pokemon behaved strangely 
+4. fly/dive is weird
+5. possible feature if mouse works: when hovering hp bar, add small dialogue box that reads like showdown calculator (98.4 - 117.1%) -- 87.5% chance to OHKO or something
