@@ -49,3 +49,4 @@ Enemy Mega/Z -> By default, the incoming enemy attack calculation always assumes
 3. During playtest, some previews involving crest pokemon behaved strangely 
 4. fly/dive is weird
 5. possible feature if mouse works: when hovering hp bar, add small dialogue box that reads like showdown calculator (98.4 - 117.1%) -- 87.5% chance to OHKO or something
+6. harsh sun doesnt seem like it works or at least a field + sun doesnt work 
